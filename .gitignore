@@ -1,0 +1,10 @@
+# secrets
+.env
+*.env
+private/
+*.db
+# rebuildable output
+node_modules/
+bin/
+obj/
+dist/

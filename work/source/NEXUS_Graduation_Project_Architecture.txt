@@ -1,0 +1,870 @@
+NEXUS
+ADVANCED YH GRADUATION PROJECT
+Multi-Company SaaS Platform — Product, Architecture, Security and Implementation Plan
+
+Document purpose
+=================
+This document consolidates the NEXUS project concept and the multi-company SaaS architecture discussed in this conversation. It is intended to be saved, edited, used as a graduation-project planning document, and presented to employers.
+
+Important scope note
+====================
+This is a technical project and architecture proposal, not a verified report of a completed live analysis of current job advertisements. The technology choices are recommendations for a substantial .NET-focused graduation project. Check current framework support, cloud pricing, and provider documentation before implementation.
+
+1. PROJECT VISION
+=================
+
+NEXUS is a multi-tenant business SaaS platform. It allows multiple independent companies to use one hosted application while keeping their users, business records, files, configuration, subscriptions, and AI-assisted information securely separated.
+
+The project combines three substantial software-development themes into one coherent product:
+
+1. A production-style multi-tenant SaaS platform with organizations, teams, roles, permissions, subscriptions, and usage limits.
+2. A business workflow and data-management system with APIs, background processing, integrations, audit history, reporting, and file handling.
+3. An AI-enabled knowledge and assistance layer that can search each company's own documents and records using tenant-scoped retrieval.
+
+The goal is not to build three disconnected demo applications. The goal is to build one realistic platform in which identity, tenant isolation, workflows, billing, integrations, observability, and AI all work together.
+
+Suggested positioning:
+"NEXUS is a secure, multi-tenant SaaS platform built with ASP.NET Core and React. It combines organization management, configurable business workflows, subscription entitlements, integrations, analytics, and tenant-isolated AI knowledge retrieval in a cloud-ready architecture."
+
+2. WHAT THE PROJECT SHOULD DEMONSTRATE
+======================================
+
+The project should demonstrate that its developer can:
+- Design and implement REST APIs with ASP.NET Core and C#.
+- Build a modern frontend using React and TypeScript.
+- Design relational databases and model complex business relationships.
+- Implement authentication, authorization, RBAC, and tenant isolation.
+- Build secure multi-tenant systems and test for cross-tenant data leakage.
+- Integrate an external subscription/payment provider.
+- Build background jobs and asynchronous processing.
+- Integrate external APIs and handle failures, retries, and idempotency.
+- Store and retrieve files securely.
+- Implement AI-assisted search over private company data.
+- Containerize services and prepare the system for cloud deployment.
+- Write unit, integration, security, and end-to-end tests.
+- Add logging, metrics, tracing, health checks, and operational diagnostics.
+- Document architecture decisions and explain trade-offs to technical interviewers.
+
+3. RECOMMENDED TECHNOLOGY STACK
+================================
+
+Backend
+- C#
+- ASP.NET Core Web API on .NET 10 LTS (verify current support status before starting)
+- Entity Framework Core
+- ASP.NET Core Identity and/or an OpenID Connect identity provider
+- FluentValidation or equivalent request validation
+- OpenAPI/Swagger for API documentation
+
+Frontend
+- React
+- TypeScript
+- Vite or an equivalent modern build tool
+- A component library or a consistent in-house design system
+- TanStack Query or equivalent server-state management
+- React Router or equivalent routing
+
+Database and data
+- Microsoft SQL Server as the primary relational database
+- EF Core migrations
+- Redis for caching, distributed coordination, or short-lived data where justified
+- Object storage such as Azure Blob Storage for uploaded documents
+- A vector-search capability for AI retrieval, selected after evaluating the hosting environment
+
+Infrastructure and delivery
+- Docker and Docker Compose for local development
+- Azure as a possible deployment target
+- Azure Service Bus or RabbitMQ for asynchronous messaging when needed
+- CI/CD using GitHub Actions or Azure DevOps
+- Infrastructure configuration stored as code where practical
+
+Quality and operations
+- xUnit
+- Integration testing with a real test database or disposable database containers
+- Playwright for browser-based end-to-end tests
+- OpenTelemetry for traces, metrics, and logs
+- Structured application logging
+- Health checks and readiness checks
+
+Payments and AI
+- Stripe Billing or another provider with a suitable test environment
+- An LLM provider behind an application abstraction
+- Retrieval-augmented generation (RAG) with tenant-scoped document retrieval
+
+Keep the first version deliberately manageable. A modular monolith is the recommended starting architecture; do not introduce microservices merely to make the project look more advanced.
+
+4. HIGH-LEVEL ARCHITECTURE
+==========================
+
+Recommended architecture: a modular monolith with clear module boundaries.
+
+Browser
+  -> React + TypeScript frontend
+  -> ASP.NET Core API
+      -> Authentication and authorization
+      -> Tenant context resolution
+      -> Application modules
+          -> Identity and Organizations
+          -> Tenant Administration
+          -> Business Workflows
+          -> Documents and Files
+          -> Subscriptions and Entitlements
+          -> Integrations
+          -> Reporting and Analytics
+          -> AI Knowledge Assistant
+      -> Domain/application services
+      -> EF Core data access
+      -> SQL Server
+      -> Redis (optional)
+      -> Object storage
+      -> Message broker / background worker
+      -> External payment, AI, and integration providers
+
+The API is the primary entry point. The frontend should not connect directly to SQL Server, storage credentials, or privileged external services. Sensitive operations must be performed and authorized by the backend.
+
+A modular monolith means one deployable backend application whose code is divided into modules with explicit responsibilities and dependencies. It is easier to build, test, deploy, and debug than a distributed microservice system at graduation-project scale. Modules can be extracted later if real scaling or organizational requirements justify it.
+
+5. MULTI-TENANCY AND TENANT ISOLATION
+=====================================
+
+A tenant represents one customer organization/company using NEXUS.
+
+Core rule:
+Every tenant-owned record must be associated with a TenantId, and every request that accesses tenant-owned data must execute within a validated tenant context.
+
+Recommended initial strategy: shared database, shared schema, TenantId discriminator.
+
+Example:
+- One SQL Server database.
+- Shared tables for tenant-owned data.
+- Each tenant-owned row includes TenantId.
+- Application authorization and data-access rules ensure that a tenant can access only its own records.
+
+Advantages:
+- Lower infrastructure cost.
+- Easier migrations and operations.
+- Efficient use of resources for an early SaaS product.
+- A realistic architecture used by many multi-tenant applications.
+
+Risks:
+- A missing tenant condition can expose another company's data.
+- Developers must treat tenant isolation as a security boundary, not just a filtering convenience.
+
+Required protections:
+1. Resolve the active tenant from a validated authenticated user's membership, not from an untrusted client-supplied TenantId alone.
+2. Verify that the user is a member of the requested tenant.
+3. Establish an immutable tenant context for the request.
+4. Apply EF Core global query filters to tenant-owned entities as a baseline protection.
+5. Enforce tenant checks in application services and authorization policies.
+6. Consider SQL Server Row-Level Security (RLS) as a database-level defense-in-depth layer.
+7. Ensure background jobs, exports, scheduled tasks, and message consumers carry and validate tenant context.
+8. Include TenantId in relevant unique constraints and indexes.
+9. Scope file paths, cache keys, search indexes, and AI retrieval by tenant.
+10. Write automated tests that actively attempt cross-tenant access.
+
+Important: EF Core global query filters are not a complete security boundary. They can be bypassed by raw SQL, ignored filters, incorrectly configured queries, or privileged code. RLS can add database-level enforcement, but its session-context handling and connection pooling behavior must be designed and tested carefully. Do not claim that tenant isolation is secure until negative tests demonstrate it.
+
+Tenant resolution flow:
+- User signs in.
+- Identity system authenticates the global user account.
+- User selects an organization, or a default active organization is resolved.
+- Backend verifies the user's membership in that organization.
+- Backend creates the request's TenantContext.
+- Authorization checks role/permissions within that tenant.
+- Data access is scoped to the validated tenant.
+
+6. IDENTITY, USERS, MEMBERSHIPS, ROLES AND PERMISSIONS
+======================================================
+
+Use a global user identity with tenant memberships.
+
+A person should not need a separate login account for every company they belong to. One user can be a member of multiple tenants, with different roles in each tenant.
+
+Suggested entities:
+- User: global identity and sign-in information.
+- Tenant: customer organization.
+- TenantMembership: link between User and Tenant, including status and membership-specific settings.
+- Role: named role within a tenant or a system-defined role.
+- Permission: granular capability such as documents.read or users.invite.
+- MembershipRole: connects a membership to one or more roles.
+- RolePermission: connects roles to permissions.
+- Invitation: invitation to join a tenant, with expiry and status.
+
+Example roles:
+- Owner: full tenant administration and billing authority.
+- Admin: user, settings, and operational administration.
+- Manager: manage assigned business workflows and team activity.
+- Member: normal day-to-day access.
+- Viewer: read-only access to permitted resources.
+
+Use role-based access control (RBAC), with permission checks for sensitive actions. Do not rely on hiding buttons in the frontend. The backend must enforce permissions on every protected operation.
+
+7. AUTHENTICATION AND APPLICATION SECURITY
+==========================================
+
+Use ASP.NET Core Identity for account management, or integrate a standards-based OpenID Connect identity provider. Choose one approach and document the reasoning.
+
+Security requirements:
+- Secure password handling if passwords are managed by the application.
+- Email verification where appropriate.
+- Password reset with short-lived, single-use tokens.
+- Multi-factor authentication if feasible.
+- Secure session/token handling.
+- HTTPS in deployed environments.
+- Strict CORS configuration.
+- Input validation and output encoding.
+- Protection against SQL injection through parameterized data access.
+- Rate limiting for sensitive endpoints.
+- CSRF protection when using cookie-based authentication.
+- Safe secret management; never commit secrets to source control.
+- Audit logging for administrative and security-sensitive actions.
+- Dependency and container image scanning where feasible.
+- Least-privilege permissions for database and cloud resources.
+
+Authorization should be explicit and deny by default. A valid login does not automatically grant access to every tenant or every resource.
+
+8. SUBSCRIPTIONS, BILLING AND ENTITLEMENTS
+==========================================
+
+Billing is not just a payment form. NEXUS should distinguish between the commercial subscription and the application's actual permission to use features.
+
+Recommended design:
+- Subscription records represent a tenant's commercial plan and status.
+- An external billing provider handles payment methods, invoices, and recurring payment collection.
+- Webhooks notify NEXUS when subscription or payment state changes.
+- A central EntitlementService determines which features and limits a tenant currently has.
+- UsageMeter records measurable consumption, such as document processing or AI requests.
+
+Example plans:
+- Free/Trial: limited users, storage, and monthly processing.
+- Professional: more users and higher usage limits.
+- Business: advanced workflow features, audit capabilities, and higher limits.
+- Enterprise: configurable limits and advanced administration.
+
+Example entitlements:
+- Maximum users.
+- Maximum monthly document processing operations.
+- Maximum storage.
+- AI assistant enabled/disabled.
+- Advanced reporting enabled/disabled.
+- Number of active workflows.
+
+Payment integration requirements:
+1. Create a checkout session through the backend.
+2. Redirect the user to the provider's hosted checkout where appropriate.
+3. Receive signed webhooks.
+4. Verify webhook signatures.
+5. Make webhook processing idempotent so duplicate events do not corrupt subscription state.
+6. Persist provider customer and subscription identifiers.
+7. Reconcile subscription state safely.
+8. Update entitlements based on trusted subscription state.
+9. Handle failed payments, cancellation, trial expiry, and plan changes.
+
+Never trust a frontend success redirect as proof that a payment succeeded. The verified provider webhook or a trusted provider API check is the source of truth.
+
+9. DATABASE DESIGN
+==================
+
+A possible initial relational model:
+
+Identity and tenant tables
+- Users
+- Tenants
+- TenantMemberships
+- Invitations
+- Roles
+- Permissions
+- MembershipRoles
+- RolePermissions
+
+Business platform tables
+- Projects or Workspaces
+- WorkflowDefinitions
+- WorkflowInstances
+- WorkflowTasks
+- Comments
+- ActivityEvents
+- Documents
+- DocumentVersions
+- Tags
+
+Billing tables
+- Plans
+- Subscriptions
+- SubscriptionItems (if needed)
+- Entitlements
+- UsageRecords
+- BillingWebhookEvents
+
+Integration and operations tables
+- IntegrationConnections
+- ExternalSystemMappings
+- OutboxMessages
+- ProcessedMessages
+- AuditLogs
+- BackgroundJobRecords (if application-managed)
+
+AI tables
+- KnowledgeSources
+- KnowledgeDocuments
+- DocumentChunks
+- EmbeddingMetadata or vector-store references
+- AIConversations
+- AIConversationMessages
+- AIUsageRecords
+
+For tenant-owned tables, include TenantId. For tables with tenant-specific uniqueness, use composite unique constraints, for example (TenantId, Slug), rather than making Slug globally unique unless that is intentional.
+
+Example simplified SQL Server model:
+
+CREATE TABLE Tenants (
+    Id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
+    Name NVARCHAR(200) NOT NULL,
+    CreatedAtUtc DATETIME2 NOT NULL
+);
+
+CREATE TABLE TenantMemberships (
+    Id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
+    TenantId UNIQUEIDENTIFIER NOT NULL,
+    UserId UNIQUEIDENTIFIER NOT NULL,
+    Status NVARCHAR(30) NOT NULL,
+    CreatedAtUtc DATETIME2 NOT NULL,
+    CONSTRAINT FK_TenantMemberships_Tenants
+        FOREIGN KEY (TenantId) REFERENCES Tenants(Id),
+    CONSTRAINT UQ_TenantMemberships_Tenant_User
+        UNIQUE (TenantId, UserId)
+);
+
+CREATE TABLE Documents (
+    Id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
+    TenantId UNIQUEIDENTIFIER NOT NULL,
+    Name NVARCHAR(260) NOT NULL,
+    StorageKey NVARCHAR(500) NOT NULL,
+    CreatedAtUtc DATETIME2 NOT NULL,
+    CONSTRAINT FK_Documents_Tenants
+        FOREIGN KEY (TenantId) REFERENCES Tenants(Id)
+);
+
+This is illustrative, not a complete production schema. Add appropriate indexes, foreign keys, concurrency handling, retention rules, and constraints as the model evolves.
+
+10. BUSINESS WORKFLOWS AND CORE PRODUCT FEATURES
+================================================
+
+The platform needs a coherent business use case. A good initial domain is organization workspaces with configurable workflows and document-based tasks.
+
+Suggested user journey:
+- A company registers and creates its tenant.
+- The owner invites colleagues.
+- The owner assigns roles.
+- A manager creates a workflow template.
+- Members create workflow instances and tasks.
+- Users attach documents and comments.
+- The system records activity and status changes.
+- Managers view dashboards and reports.
+- The AI assistant can answer questions based only on the company's authorized documents.
+
+Core MVP features:
+- Registration and sign-in.
+- Tenant creation and switching.
+- Invite and manage users.
+- Roles and permissions.
+- Workspace/project management.
+- Tasks and configurable workflow statuses.
+- Document upload and secure download.
+- Activity history and audit trail.
+- Basic dashboard and reporting.
+- Subscription plan and entitlement enforcement.
+
+Do not attempt to implement every possible business feature. Choose a focused workflow and make it reliable, secure, and demonstrable.
+
+11. FILE STORAGE AND DOCUMENT SECURITY
+======================================
+
+Store document binaries in object storage, not directly in the relational database unless there is a specific reason.
+
+Store metadata in SQL Server:
+- DocumentId
+- TenantId
+- OriginalFileName
+- StorageKey
+- ContentType
+- FileSize
+- UploadedByUserId
+- CreatedAtUtc
+- ScanStatus or processing status
+
+Security rules:
+- Authorize every upload, download, preview, and delete operation.
+- Never expose permanent public storage URLs for private company documents.
+- Use short-lived signed URLs or stream content through an authorized backend endpoint.
+- Ensure the storage key is tenant-scoped and cannot be manipulated to access another tenant's files.
+- Validate file size and allowed content types.
+- Consider malware scanning for uploaded files.
+- Apply retention and deletion policies.
+
+12. BACKGROUND PROCESSING AND MESSAGING
+=======================================
+
+Long-running operations should not block an HTTP request. Examples include document parsing, report generation, webhook processing, email delivery, and AI embedding generation.
+
+Use a background worker and a message broker when asynchronous processing is justified. Azure Service Bus or RabbitMQ are possible options.
+
+Reliability requirements:
+- Retry transient failures with bounded backoff.
+- Use idempotent message handlers.
+- Track failed messages and provide a dead-letter strategy.
+- Include TenantId and correlation identifiers in messages where relevant.
+- Validate tenant context in consumers; do not blindly trust message fields.
+- Use the transactional outbox pattern when a database update and message publication must remain consistent.
+
+For an initial MVP, a hosted background service with a database-backed queue may be enough. Add a broker when the architecture and workload justify it.
+
+13. INTEGRATIONS AND API DESIGN
+===============================
+
+Build a versioned REST API with clear resource boundaries.
+
+Example endpoints:
+- POST /api/v1/tenants
+- GET /api/v1/tenants/current
+- POST /api/v1/tenants/{tenantId}/invitations
+- GET /api/v1/tenants/{tenantId}/members
+- POST /api/v1/workspaces
+- GET /api/v1/workspaces
+- POST /api/v1/workflows
+- POST /api/v1/workflows/{workflowId}/instances
+- POST /api/v1/documents
+- GET /api/v1/documents/{documentId}
+- GET /api/v1/billing/subscription
+- POST /api/v1/billing/checkout-session
+- POST /api/v1/webhooks/billing
+- POST /api/v1/ai/ask
+
+The exact routes should reflect the final domain model. Avoid accepting TenantId in request bodies as proof of authorization. Tenant selection must be checked against the authenticated user's memberships.
+
+Integration design should include:
+- Timeouts.
+- Retries only where safe.
+- Circuit breaking where useful.
+- Idempotency keys for operations that may be repeated.
+- Provider-specific code isolated behind interfaces/adapters.
+- Clear error mapping and structured logs.
+
+14. AI KNOWLEDGE ASSISTANT — TENANT-SCOPED RAG
+================================================
+
+The AI component should provide useful answers grounded in documents that the current user is allowed to access.
+
+Suggested pipeline:
+1. User uploads a document.
+2. Backend validates file and tenant access.
+3. Background worker extracts text.
+4. Text is split into chunks.
+5. Embeddings are generated.
+6. Chunks and metadata are stored in a vector-search system or supported database capability.
+7. User asks a question.
+8. Backend resolves the authenticated user and active tenant.
+9. Retrieval searches only chunks belonging to that tenant and within the user's permitted scope.
+10. Relevant passages are sent to the language model.
+11. The answer includes source references where possible.
+12. Usage is measured and checked against entitlements.
+
+Critical AI security requirements:
+- Tenant filtering must happen in the retrieval layer, not merely in the prompt.
+- Enforce user permissions on the source documents before retrieval or before returning content.
+- Do not allow a model response to override application authorization.
+- Treat uploaded documents as untrusted input; they may contain prompt-injection instructions.
+- Do not expose secrets, system prompts, or another tenant's data.
+- Record usage and operational metadata without unnecessarily logging sensitive document content.
+- Make it clear when the AI cannot find supporting evidence.
+
+A good demonstration is to upload different documents to two test tenants and prove that a question from Tenant A cannot retrieve or reveal Tenant B's content.
+
+15. CACHING AND PERFORMANCE
+===========================
+
+Use Redis only where it provides a measurable benefit. Possible uses include short-lived caching, distributed rate-limit state, and carefully designed distributed coordination.
+
+Tenant-aware cache keys must include the tenant identity and any other relevant authorization scope. A cache key that omits TenantId can become a cross-tenant data leak.
+
+Performance work should follow measurement:
+- Add database indexes based on actual query patterns.
+- Avoid N+1 query behavior.
+- Use pagination for large collections.
+- Apply sensible upload and request size limits.
+- Use asynchronous I/O for external calls.
+- Measure API latency and database query duration.
+- Add caching only after identifying a bottleneck.
+
+16. OBSERVABILITY AND AUDITABILITY
+==================================
+
+Operational observability helps explain what the system is doing and why a request failed.
+
+Implement:
+- Structured logs with correlation IDs.
+- Distributed tracing with OpenTelemetry.
+- Metrics for request volume, latency, failures, queue depth, and processing time.
+- Health and readiness endpoints.
+- Error tracking.
+- Audit logs for sensitive business and administrative actions.
+
+Audit events should answer who did what, to which resource, in which tenant, and when. Avoid recording passwords, access tokens, payment secrets, or unnecessary personal data.
+
+17. TESTING STRATEGY
+====================
+
+Testing is a major part of the project's credibility. Do not present only screenshots of a working UI.
+
+Unit tests
+- Domain rules.
+- Entitlement calculations.
+- Permission evaluation.
+- Workflow state transitions.
+- Input validation.
+
+Integration tests
+- API endpoints against a real test database.
+- EF Core mappings and migrations.
+- Tenant context and query filtering.
+- Billing webhook verification and idempotency.
+- File storage authorization.
+- Background job processing.
+
+Security tests
+- Tenant A cannot read Tenant B's records.
+- Tenant A cannot update or delete Tenant B's records.
+- A user who is not a tenant member cannot switch into that tenant.
+- A viewer cannot perform manager or owner actions.
+- A forged TenantId in a request does not grant access.
+- A document ID from another tenant cannot be downloaded.
+- AI retrieval never returns another tenant's chunks.
+- Cache entries cannot cross tenant boundaries.
+- Background jobs cannot process data under the wrong tenant.
+
+End-to-end tests
+- Register a company.
+- Invite a second user.
+- Accept invitation.
+- Assign roles.
+- Create a workflow and task.
+- Upload a document.
+- View activity history.
+- Upgrade or change a test subscription.
+- Ask the AI assistant a question grounded in an uploaded document.
+
+Use Playwright for critical browser workflows. Use test data for at least two separate tenants in security tests.
+
+18. DEVOPS, DOCKER AND DEPLOYMENT
+=================================
+
+Use Docker Compose for a repeatable local development environment. A practical local setup may include:
+- NEXUS API.
+- React frontend.
+- SQL Server (or a suitable SQL Server development/test environment).
+- Redis if used.
+- Background worker.
+- Optional message broker.
+
+Keep secrets outside the repository. Provide an .env.example containing variable names and safe placeholders, not real secrets.
+
+CI pipeline stages:
+1. Restore dependencies.
+2. Build backend.
+3. Run backend unit tests.
+4. Run integration tests.
+5. Install frontend dependencies.
+6. Build frontend and run frontend tests.
+7. Build container images.
+8. Run static analysis and dependency checks where practical.
+9. Publish artifacts or deploy to a test environment after approval.
+
+Deployment target: Azure is a sensible option for a .NET-oriented demonstration, but the design should avoid unnecessary provider lock-in. Document the chosen hosting services and their costs/limitations.
+
+19. SUGGESTED SOLUTION STRUCTURE
+================================
+
+Nexus/
+  src/
+    Nexus.Api/
+      Controllers or Endpoints/
+      Middleware/
+      Authentication/
+      Authorization/
+      Configuration/
+    Nexus.BuildingBlocks/
+      TenantContext/
+      Result/
+      Events/
+      Observability/
+    Modules/
+      Identity/
+        Nexus.Identity.Domain/
+        Nexus.Identity.Application/
+        Nexus.Identity.Infrastructure/
+      Tenancy/
+        Nexus.Tenancy.Domain/
+        Nexus.Tenancy.Application/
+        Nexus.Tenancy.Infrastructure/
+      Workflows/
+        Nexus.Workflows.Domain/
+        Nexus.Workflows.Application/
+        Nexus.Workflows.Infrastructure/
+      Documents/
+        Nexus.Documents.Domain/
+        Nexus.Documents.Application/
+        Nexus.Documents.Infrastructure/
+      Billing/
+        Nexus.Billing.Domain/
+        Nexus.Billing.Application/
+        Nexus.Billing.Infrastructure/
+      Integrations/
+      AI/
+      Reporting/
+    Nexus.Worker/
+  frontend/
+    nexus-web/
+      src/
+        app/
+        components/
+        features/
+        hooks/
+        services/
+        types/
+  tests/
+    Nexus.UnitTests/
+    Nexus.IntegrationTests/
+    Nexus.ArchitectureTests/
+    e2e/
+  infrastructure/
+    docker/
+    deployment/
+  docs/
+    architecture/
+    adr/
+    api/
+  docker-compose.yml
+  README.md
+
+This is a suggested organization, not a requirement to create every project on day one. Start with a small number of projects and split modules when boundaries become clear.
+
+20. IMPLEMENTATION ROADMAP — 20 WEEKS
+====================================
+
+Phase 1 — Discovery and foundations (Weeks 1–2)
+- Define the target customer and one concrete business workflow.
+- Write functional and non-functional requirements.
+- Create architecture diagrams and initial ADRs.
+- Create repository, solution, frontend, and local Docker setup.
+- Establish CI build and test pipeline.
+
+Phase 2 — Identity and multi-tenancy (Weeks 3–5)
+- Implement user registration and sign-in.
+- Implement tenant creation and membership.
+- Implement tenant switching and validated tenant context.
+- Add roles and permissions.
+- Add tenant-scoped EF Core data access.
+- Add cross-tenant security integration tests.
+
+Phase 3 — Core business workflows (Weeks 6–9)
+- Implement workspaces, workflows, tasks, and status transitions.
+- Build React screens for the main user journeys.
+- Add comments and activity history.
+- Add validation, pagination, and API documentation.
+- Add end-to-end tests for core flows.
+
+Phase 4 — Documents and integrations (Weeks 10–12)
+- Add secure file upload and download.
+- Add document metadata and processing status.
+- Implement a background worker.
+- Add one meaningful external integration.
+- Add retry and idempotency handling.
+
+Phase 5 — Subscriptions and entitlements (Weeks 13–14)
+- Define plans and feature limits.
+- Implement the EntitlementService.
+- Integrate billing provider test mode.
+- Verify webhook signatures and idempotency.
+- Enforce feature and usage limits in backend services.
+
+Phase 6 — AI knowledge assistant (Weeks 15–17)
+- Extract text from selected document formats.
+- Chunk documents and generate embeddings.
+- Implement tenant-scoped retrieval.
+- Implement question answering with source references.
+- Add AI usage limits and security tests.
+
+Phase 7 — Hardening and presentation (Weeks 18–20)
+- Run security and tenant-isolation test suites.
+- Add observability and health checks.
+- Improve error handling and performance based on measurements.
+- Complete Docker and cloud deployment.
+- Write architecture and API documentation.
+- Prepare demo tenants and realistic test data.
+- Record a short demonstration and prepare the employer presentation.
+
+If the actual school timeline is shorter, reduce feature breadth rather than weakening the tenant security model. A smaller, thoroughly tested platform is stronger than a large collection of incomplete features.
+
+21. ARCHITECTURE DECISION RECORDS (ADRs)
+========================================
+
+ADR-001: Modular monolith
+Decision: Build one deployable backend divided into modules.
+Reason: Keeps development and deployment manageable while maintaining clear boundaries.
+Trade-off: Modules share a deployment lifecycle; boundaries must be enforced through code organization and architecture tests.
+
+ADR-002: Shared database and schema with TenantId
+Decision: Start with shared SQL Server tables and TenantId on tenant-owned records.
+Reason: Cost-effective and operationally simple for the initial product.
+Trade-off: Requires rigorous tenant isolation controls and tests.
+
+ADR-003: Database-level defense in depth
+Decision: Evaluate and implement SQL Server Row-Level Security in addition to application-level tenant scoping.
+Reason: Adds protection against accidental omission of tenant predicates.
+Trade-off: More complex connection/session-context configuration; must be tested with connection pooling and all data-access paths.
+
+ADR-004: Global user identity with tenant memberships
+Decision: A user has one global account and can belong to multiple tenants.
+Reason: Matches real SaaS usage and avoids duplicate accounts.
+Trade-off: Authorization must always evaluate the active tenant membership and role.
+
+ADR-005: Central entitlement service
+Decision: Feature access and usage limits are evaluated centrally.
+Reason: Avoids scattering plan checks throughout controllers and UI components.
+Trade-off: Requires clear caching and subscription-state consistency rules.
+
+ADR-006: External billing provider
+Decision: Use a provider such as Stripe in test mode for checkout and recurring billing.
+Reason: Avoids implementing payment processing and sensitive card handling.
+Trade-off: Provider webhooks, reconciliation, and provider outages must be handled.
+
+ADR-007: Asynchronous processing
+Decision: Use background workers and introduce a message broker when justified.
+Reason: Keeps long-running document, integration, and AI tasks out of request-response paths.
+Trade-off: Requires retries, idempotency, monitoring, and dead-letter handling.
+
+ADR-008: Tenant-scoped object storage
+Decision: Store file binaries in object storage and metadata in SQL Server.
+Reason: Better suited to large files and scalable storage.
+Trade-off: Requires secure URL generation, authorization, lifecycle management, and deletion handling.
+
+ADR-009: Tenant-aware AI retrieval
+Decision: Retrieval is filtered by tenant and user permissions before context is sent to the model.
+Reason: Prevents the AI feature from becoming a cross-tenant data disclosure path.
+Trade-off: More complex retrieval metadata and authorization logic; requires dedicated security tests.
+
+ADR-010: Modular growth instead of premature microservices
+Decision: Keep the initial system as a modular monolith and extract services only when justified.
+Reason: Reduces distributed-systems complexity during the graduation project.
+Trade-off: Requires disciplined module boundaries and dependency management.
+
+22. ACCEPTANCE CRITERIA
+======================
+
+The project is ready for a strong final demonstration when:
+- A user can register and create a company tenant.
+- A user can belong to more than one tenant.
+- Tenant switching validates membership on the backend.
+- Roles and permissions are enforced server-side.
+- Tenant A cannot read, change, delete, download, or search Tenant B's data.
+- Tenant isolation is covered by automated negative tests.
+- A company can manage a meaningful workflow from start to finish.
+- Documents are stored securely and access is authorized.
+- Subscription state controls feature entitlements and usage limits.
+- Billing webhooks are signature-verified and idempotent.
+- Background processing handles failures safely.
+- AI retrieval is restricted to authorized tenant documents.
+- The system has structured logs, health checks, and useful diagnostics.
+- The application can be started locally using documented steps and Docker where applicable.
+- CI builds the application and runs its tests.
+- Architecture decisions and limitations are documented.
+
+23. WHAT TO SHOW EMPLOYERS
+==========================
+
+A polished project presentation should show more than the UI. Demonstrate engineering decisions and evidence.
+
+Recommended portfolio package:
+- Public GitHub repository with a professional README.
+- Architecture diagram showing frontend, API, modules, database, storage, worker, and external services.
+- ER diagram for users, tenants, memberships, roles, subscriptions, and business entities.
+- API documentation generated from OpenAPI.
+- Screenshots or a short video of the main workflow.
+- Docker Compose setup and clear local run instructions.
+- CI pipeline and test results.
+- A dedicated tenant-isolation test report.
+- A short ADR folder explaining important trade-offs.
+- A deployment link if hosting is available and safe.
+- A concise technical case study explaining the hardest engineering problems and how they were solved.
+
+Strong interview talking points:
+- Why a modular monolith was chosen instead of microservices.
+- How the active tenant is resolved and validated.
+- How tenant isolation is enforced at application and database levels.
+- How RBAC differs from authentication.
+- How subscription entitlements are separated from payment processing.
+- How webhook idempotency works.
+- How the outbox pattern prevents lost events.
+- How AI retrieval is prevented from crossing tenant boundaries.
+- How integration tests prove security properties.
+- How observability helps diagnose production problems.
+
+24. PROJECT RISKS AND HOW TO CONTROL THEM
+=========================================
+
+Risk: Scope becomes too large.
+Control: Define an MVP, prioritize end-to-end workflows, and defer optional features.
+
+Risk: Tenant isolation is implemented too late.
+Control: Build tenant context and negative security tests before adding extensive business features.
+
+Risk: Too many technologies are introduced.
+Control: Use a modular monolith; add Redis, a broker, vector search, and cloud services only when there is a clear requirement.
+
+Risk: AI becomes a superficial chatbot.
+Control: Make it retrieve relevant tenant documents, cite sources, enforce permissions, and track usage.
+
+Risk: Payment integration consumes too much time.
+Control: Use provider test mode and implement only the core subscription lifecycle needed for the demo.
+
+Risk: Deployment is postponed until the end.
+Control: Establish a basic CI pipeline and local container setup early; deploy a thin vertical slice before the final phase.
+
+Risk: The project looks impressive but cannot be verified.
+Control: Provide automated tests, reproducible setup instructions, diagrams, and documented acceptance criteria.
+
+25. RECOMMENDED MVP PRIORITY
+============================
+
+Build in this order:
+1. Repository, .NET API, React app, SQL Server, CI.
+2. Authentication and global user identity.
+3. Tenant creation, membership, and tenant context.
+4. Roles, permissions, and cross-tenant security tests.
+5. One complete business workflow.
+6. Secure document storage.
+7. Audit history and dashboard.
+8. Subscription plans and entitlement enforcement.
+9. Background processing and one external integration.
+10. Tenant-scoped AI document search and Q&A.
+11. Observability, deployment, documentation, and presentation.
+
+Do not start with the AI assistant or billing UI. First establish identity, tenant isolation, and the core business workflow. Those are the foundations on which the rest of the platform depends.
+
+26. FINAL PROJECT DESCRIPTION FOR A CV OR PORTFOLIO
+===================================================
+
+NEXUS — Multi-Tenant SaaS Platform
+
+Designed and developed a cloud-ready, multi-tenant SaaS platform using C#, ASP.NET Core, React, TypeScript, and SQL Server. The system is designed around secure organization isolation, global user identity with tenant memberships, role-based authorization, configurable business workflows, document management, subscription entitlements, external integrations, background processing, and tenant-scoped AI knowledge retrieval. The architecture uses a modular monolith with clear domain boundaries, automated testing, Docker-based development, CI/CD, and OpenTelemetry-based observability.
+
+Only claim features in a CV after they have actually been implemented and tested. During development, describe planned features as planned or in progress.
+
+27. FINAL RECOMMENDATION
+========================
+
+Treat NEXUS as one coherent product and build it in vertical slices. Start with a secure tenant-aware foundation, then deliver one complete business workflow. Add subscriptions, integrations, background processing, and AI as independently testable modules. Keep the architecture understandable and document every important trade-off.
+
+The strongest evidence of skill will be a working application supported by a clean codebase, meaningful tests, reproducible deployment, clear architecture documentation, and a convincing demonstration of tenant isolation.
+
+END OF DOCUMENT
