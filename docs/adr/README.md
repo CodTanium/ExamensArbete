@@ -1,5 +1,5 @@
 # Architecture decisions (ADRs)
-**What:** every important trade-off in NEXUS, one file each. **Where:** docs/adr/. New decision = new file, never rewrite an accepted one (supersede it).
+**What:** every important trade-off in Vaultline, one file each. **Where:** docs/adr/. New decision = new file, never rewrite an accepted one (supersede it).
 
 | ADR | Decision | Status |
 |---|---|---|

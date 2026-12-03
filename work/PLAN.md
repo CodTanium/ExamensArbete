@@ -1,5 +1,5 @@
-# Plan: ExamensArbete (NEXUS)
-**What:** the living plan and TODO for NEXUS, the multi-tenant SaaS graduation project. **Where:** work/PLAN.md. Update on every status change.
+# Plan: ExamensArbete (Vaultline)
+**What:** the living plan and TODO for Vaultline, the multi-tenant SaaS graduation project. **Where:** work/PLAN.md. Update on every status change.
 **2 steps behind:** source = [work/source/NEXUS_Graduation_Project_Architecture.txt](source/NEXUS_Graduation_Project_Architecture.txt) (sections 20 roadmap, 22 acceptance, 25 MVP priority) · owner 2026-12-03: "go with the recommended options everywhere".
 
 ## Setup
@@ -16,7 +16,7 @@
 - [ ] Target customer + one concrete business workflow chosen
 - [ ] Functional + non-functional requirements (docs/requirements.md)
 - [ ] Architecture diagram + ADRs reviewed
-- [ ] Solution skeleton: Nexus.Api, Nexus.BuildingBlocks, Nexus.Worker, frontend/nexus-web (Vite + React + TS), tests/
+- [ ] Solution skeleton: Vaultline.Api, Vaultline.BuildingBlocks, Vaultline.Worker, frontend/vaultline-web (Vite + React + TS), tests/
 - [ ] docker-compose.yml (API, web, SQL Server), .env.example
 - [ ] CI: GitHub Actions build + test on every push
 

@@ -1,8 +1,8 @@
-# Employer fit: what NEXUS proves to each target employer
-**What:** the owner's 6 target employers (Malmö/Lund), the skills each asks for, and where NEXUS shows them. **Where:** work/EMPLOYER-FIT.md.
+# Employer fit: what Vaultline proves to each target employer
+**What:** the owner's 6 target employers (Malmö/Lund), the skills each asks for, and where Vaultline shows them. **Where:** work/EMPLOYER-FIT.md.
 **2 steps behind:** source = [work/source/1.png](source/1.png) (owner, 2026-12-03) · plan = [PLAN.md](PLAN.md). Mark a cell ✅ only when the feature is built and tested.
 
-| Employer | They ask for | Where NEXUS shows it | Status |
+| Employer | They ask for | Where Vaultline shows it | Status |
 |---|---|---|---|
 | Sopra Steria (.NET, Malmö) | C#, ASP.NET Core, REST APIs, EF Core, SQL Server, React/Angular, Azure/AWS, Docker, CI/CD | the whole backend + React app (phases 1-3), Docker Compose, GitHub Actions, Azure deploy (phase 7) | planned |
 | Qronos (.NET & AI, Malmö) | C#, Azure, SQL, integrations, testing, pull requests, troubleshooting, AI agents and RAG | tenant-scoped RAG assistant (phase 6), external integration with retries (phase 4), PR workflow, OpenTelemetry diagnostics | planned |

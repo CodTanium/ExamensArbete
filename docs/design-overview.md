@@ -1,16 +1,16 @@
-# Design overview: NEXUS
-**What:** the architecture of NEXUS in one page: parts, modules, data flow, solution layout. **Where:** docs/design-overview.md.
+# Design overview: Vaultline
+**What:** the architecture of Vaultline in one page: parts, modules, data flow, solution layout. **Where:** docs/design-overview.md.
 **2 steps behind:** source = architecture doc sections 4, 5, 14, 19 · decisions = [adr/](adr/README.md).
 
 ## Big picture (modular monolith)
 ```mermaid
 flowchart LR
-    Browser[Browser] --> Web[React + TypeScript<br/>nexus-web]
+    Browser[Browser] --> Web[React + TypeScript<br/>vaultline-web]
     Web --> Api[ASP.NET Core API<br/>auth, TenantContext, modules]
     Api --> Sql[(SQL Server<br/>TenantId + RLS)]
     Api --> Blob[(Object storage<br/>tenant-scoped keys)]
     Api --> Queue[[Outbox / queue]]
-    Queue --> Worker[Nexus.Worker<br/>documents, webhooks, embeddings]
+    Queue --> Worker[Vaultline.Worker<br/>documents, webhooks, embeddings]
     Worker --> Sql
     Api --> Stripe[Stripe test mode]
     Api --> Llm[LLM provider<br/>behind an interface]
@@ -35,7 +35,7 @@ Never trust a `TenantId` from the client. Background jobs, caches, file keys and
 
 ## Solution layout (start small, split later)
 ```
-src/Nexus.Api  src/Nexus.BuildingBlocks  src/Modules/<Module>/{Domain,Application,Infrastructure}  src/Nexus.Worker
-frontend/nexus-web   tests/{Nexus.UnitTests,Nexus.IntegrationTests,Nexus.ArchitectureTests,e2e}
+src/Vaultline.Api  src/Vaultline.BuildingBlocks  src/Modules/<Module>/{Domain,Application,Infrastructure}  src/Vaultline.Worker
+frontend/vaultline-web   tests/{Vaultline.UnitTests,Vaultline.IntegrationTests,Vaultline.ArchitectureTests,e2e}
 infrastructure/{docker,deployment}   docs/{adr,api}   docker-compose.yml
 ```

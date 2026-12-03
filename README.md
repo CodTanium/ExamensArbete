@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/images/banner.svg" width="100%" alt="NEXUS">
+<img src="docs/images/banner.svg" width="100%" alt="Vaultline">
 
-**NEXUS: a secure multi-tenant SaaS platform. Many companies, one app, their data strictly apart.**
+**Vaultline: a secure multi-tenant SaaS platform. Many companies, one app, their data strictly apart.**
 
 ![version](https://img.shields.io/badge/version-0.0.1-22d3ee?style=for-the-badge)
 ![status](https://img.shields.io/badge/status-planning-f43f5e?style=for-the-badge)
@@ -14,7 +14,7 @@
 ---
 
 ## What it is
-NEXUS lets several independent companies use one hosted application while their users, records, files, subscriptions and AI knowledge stay separated. Built with ASP.NET Core and React as a YH graduation project.
+Vaultline lets several independent companies use one hosted application while their users, records, files, subscriptions and AI knowledge stay separated. Built with ASP.NET Core and React as a YH graduation project.
 
 ## Features
 | | Feature | Status |

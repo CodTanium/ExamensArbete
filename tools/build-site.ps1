@@ -1,5 +1,5 @@
 ﻿<#
-build-site.ps1 - the NEXUS project website (owner 2026-12-03: "make a website for my exam work, with the .txt in it").
+build-site.ps1 - the Vaultline project website (owner 2026-12-03: "make a website for my exam work, with the .txt in it").
 Date: 2026-12-03 - Background: the architecture document is the project's description; the site renders ALL of it
 (every section, list, SQL and folder tree) plus a header, an architecture diagram, the roadmap and the employer fit.
 Re-run after editing the .txt: the site follows the text. No packages, one self-contained HTML file.
@@ -12,7 +12,8 @@ $root = Split-Path $PSScriptRoot -Parent
 $src = Join-Path $root 'work\source\NEXUS_Graduation_Project_Architecture.txt'
 $fit = Join-Path $root 'work\EMPLOYER-FIT.md'
 $out = Join-Path $root 'website\index.html'
-$lines = [IO.File]::ReadAllLines($src, [Text.Encoding]::UTF8)
+# the project is called Vaultline (owner 2026-12-03); the original text still says NEXUS: renamed while reading, the source stays untouched
+$lines = [IO.File]::ReadAllLines($src, [Text.Encoding]::UTF8) | ForEach-Object { $_.Replace('NEXUS', 'Vaultline').Replace('Nexus', 'Vaultline').Replace('nexus', 'vaultline') }
 function ConvertTo-Html5([string]$s) { [Net.WebUtility]::HtmlEncode($s) }
 function Format-Title([string]$s) { $x = (Get-Culture).TextInfo.ToTitleCase(($s -replace '^\d+\.\s*', '').ToLower()); foreach ($p in @(@('Api','API'),@('Ai ','AI '),@('(Adrs)','(ADRs)'),@('Mvp','MVP'),@('Rag','RAG'),@(' Cv ',' CV '),@('Devops','DevOps'),@(' And ',' and '),@(' To ',' to '),@(' For ',' for '),@(' Or ',' or '),@(' A ',' a '),@(' The ',' the '))) { $x = $x.Replace($p[0], $p[1]) }; $x }
 function Slug([string]$s) { (($s.ToLower() -replace '[^a-z0-9]+', '-').Trim('-')) }
@@ -37,8 +38,8 @@ function Render($body) {
     $script:list = $null
     for ($k = 0; $k -lt $body.Count; $k++) {
         $l = $body[$k]; $t = $l.Trim()
-        $isCode = ($l -match '^\s{2,}\S' -and $t -notmatch '^- ') -or $t -match '^(CREATE TABLE|\);|Nexus/|Browser$)' -or ($code -ne $null -and $t -ne '' -and $t -notmatch '^[A-Z][a-z].*[a-z]\.$')
-        if ($t -match '^(CREATE TABLE|Nexus/|Browser$)') { $isCode = $true }
+        $isCode = ($l -match '^\s{2,}\S' -and $t -notmatch '^- ') -or $t -match '^(CREATE TABLE|\);|Vaultline/|Browser$)' -or ($code -ne $null -and $t -ne '' -and $t -notmatch '^[A-Z][a-z].*[a-z]\.$')
+        if ($t -match '^(CREATE TABLE|Vaultline/|Browser$)') { $isCode = $true }
         if ($isCode -and $t -ne '') {
             Close
             if ($code -eq $null) { $code = New-Object System.Collections.Generic.List[string] }
@@ -94,7 +95,7 @@ $built = (Get-Date -Format 'yyyy-MM-dd HH:mm')
 $html = @"
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NEXUS - Multi-Tenant SaaS Platform (YH graduation project)</title>
+<title>Vaultline - Multi-Tenant SaaS Platform (YH graduation project)</title>
 <style>
 :root{--bg:#0b1020;--panel:#121a33;--panel2:#18223f;--line:#263259;--text:#e6eaf5;--dim:#9aa6c7;--acc:#22d3ee;--acc2:#a78bfa;--warn:#f59e0b;--ok:#34d399;--bad:#f43f5e}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -130,7 +131,7 @@ footer{text-align:center;color:var(--dim);font-size:13px;padding:30px 20px 50px}
 </style></head><body>
 <header class="hero">
   <div class="kicker">Advanced YH graduation project</div>
-  <h1>NEXUS</h1>
+  <h1>Vaultline</h1>
   <p class="sub">A secure, multi-tenant SaaS platform: many companies in one hosted application, their users, records, files, subscriptions and AI knowledge strictly separated.</p>
   <div class="chips"><span class="chip">C# · ASP.NET Core · .NET 10</span><span class="chip">React · TypeScript</span><span class="chip">SQL Server · EF Core · RLS</span><span class="chip">Docker · GitHub Actions · Azure</span><span class="chip">Tenant-scoped RAG</span><span class="chip">OpenTelemetry</span><span class="chip">Status: planning</span></div>
 </header>
@@ -140,7 +141,7 @@ footer{text-align:center;color:var(--dim);font-size:13px;padding:30px 20px 50px}
 $introHtml
 <section id="architecture" class="card"><h2><span class="no">A</span>Architecture at a glance</h2>
 <p>One deployable backend (modular monolith) behind a React frontend. Every request runs in a validated tenant context; data, files, caches, jobs and AI retrieval are all scoped to the tenant.</p>
-<svg viewBox="0 0 960 360" width="100%" role="img" aria-label="NEXUS architecture">
+<svg viewBox="0 0 960 360" width="100%" role="img" aria-label="Vaultline architecture">
  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#22d3ee"/></marker>
  <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs>
  <g fill="#18223f" stroke="#263259" stroke-width="1.5">
@@ -150,7 +151,7 @@ $introHtml
   <rect x="820" y="92" width="130" height="52" rx="10"/><rect x="820" y="236" width="130" height="52" rx="10"/>
  </g>
  <g fill="#e6eaf5" font-size="14" text-anchor="middle">
-  <text x="70" y="185">Browser</text><text x="240" y="177">React + TS</text><text x="240" y="195" fill="#9aa6c7" font-size="12">nexus-web</text>
+  <text x="70" y="185">Browser</text><text x="240" y="177">React + TS</text><text x="240" y="195" fill="#9aa6c7" font-size="12">vaultline-web</text>
   <text x="475" y="68" font-size="15" font-weight="700">ASP.NET Core API</text><text x="475" y="88" fill="#9aa6c7" font-size="12">auth · TenantContext · RBAC</text>
   <text x="720" y="51">SQL Server</text><text x="720" y="123">Object storage</text><text x="720" y="195">Outbox / queue</text><text x="720" y="267">Vector search</text>
   <text x="885" y="117">Stripe (test)</text><text x="885" y="261">LLM provider</text><text x="885" y="134" fill="#9aa6c7" font-size="11">webhooks</text><text x="885" y="278" fill="#9aa6c7" font-size="11">behind an interface</text>
@@ -164,7 +165,7 @@ $introHtml
   <rect x="485" y="180" width="105" height="30" rx="8" fill="#121a33" stroke="#263259"/><text x="537" y="200">Integrations</text>
   <rect x="370" y="218" width="105" height="30" rx="8" fill="#121a33" stroke="#263259"/><text x="422" y="238">Reporting</text>
   <rect x="485" y="218" width="105" height="30" rx="8" fill="#121a33" stroke="#263259"/><text x="537" y="238">AI assistant</text>
-  <rect x="370" y="268" width="220" height="34" rx="8" fill="#0b1020" stroke="#22d3ee"/><text x="480" y="290" fill="#a5f3fc">Nexus.Worker (background jobs)</text>
+  <rect x="370" y="268" width="220" height="34" rx="8" fill="#0b1020" stroke="#22d3ee"/><text x="480" y="290" fill="#a5f3fc">Vaultline.Worker (background jobs)</text>
  </g>
  <g stroke="#22d3ee" stroke-width="1.6" fill="none" marker-end="url(#ar)">
   <path d="M130 180H168"/><path d="M310 180H348"/><path d="M600 60H648"/><path d="M600 118H648"/><path d="M600 190H648"/><path d="M600 262H648"/><path d="M790 118H818"/><path d="M790 262H818"/>
@@ -172,11 +173,11 @@ $introHtml
 </svg></section>
 <section id="roadmap"><h2><span class="no">R</span>Roadmap: 20 weeks</h2><div class="road">$road</div>
 <p style="margin-top:14px;color:var(--dim)">Build order: identity and tenant isolation (with negative security tests) before business features; billing and AI come last.</p></section>
-<section id="employers"><h2><span class="no">E</span>Employer fit</h2><p>The target employers in Malmö/Lund, what they ask for, and where NEXUS demonstrates it. Status turns to done only when the feature is built and tested.</p>
-<table><thead><tr><th>Employer</th><th>They ask for</th><th>Where NEXUS shows it</th><th>Status</th></tr></thead><tbody>$fitRows</tbody></table></section>
+<section id="employers"><h2><span class="no">E</span>Employer fit</h2><p>The target employers in Malmö/Lund, what they ask for, and where Vaultline demonstrates it. Status turns to done only when the feature is built and tested.</p>
+<table><thead><tr><th>Employer</th><th>They ask for</th><th>Where Vaultline shows it</th><th>Status</th></tr></thead><tbody>$fitRows</tbody></table></section>
 $body
 </main></div>
-<footer>NEXUS · YH graduation project · generated $built from the architecture description (tools/build-site.ps1)</footer>
+<footer>Vaultline · YH graduation project · generated $built from the architecture description (tools/build-site.ps1)</footer>
 </body></html>
 "@
 New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null

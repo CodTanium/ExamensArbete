@@ -1,12 +1,12 @@
-# CLAUDE.md: ExamensArbete / NEXUS (project rules)
+# CLAUDE.md: ExamensArbete / Vaultline (project rules)
 
 Project-only rules. When this folder sits inside the owner's workspace, `../CLAUDE.md` applies too.
-NEXUS = multi-tenant SaaS platform (ASP.NET Core .NET 10 + React/TypeScript + SQL Server), the owner's YH graduation project.
+Vaultline = multi-tenant SaaS platform (ASP.NET Core .NET 10 + React/TypeScript + SQL Server), the owner's YH graduation project.
 Source of truth for scope: [work/source/NEXUS_Graduation_Project_Architecture.txt](work/source/NEXUS_Graduation_Project_Architecture.txt) (never edit it; it is the owner's baseline).
 
 ## Build / test / run (planned layout, see docs/design-overview.md; fill in when the solution exists)
-- Build: `dotnet build Nexus.sln` · frontend: `npm --prefix frontend/nexus-web run build`
-- Tests (smoke): `dotnet test tests/Nexus.UnitTests` · Tests (full): `dotnet test Nexus.sln` + `npx playwright test` (tests/e2e)
+- Build: `dotnet build Vaultline.sln` · frontend: `npm --prefix frontend/vaultline-web run build`
+- Tests (smoke): `dotnet test tests/Vaultline.UnitTests` · Tests (full): `dotnet test Vaultline.sln` + `npx playwright test` (tests/e2e)
 - Run: `docker compose up` (API, web, SQL Server, worker)
 
 ## Project rules
