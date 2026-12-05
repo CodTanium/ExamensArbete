@@ -1,0 +1,32 @@
+# Promotion rules (docs/release-verification-recovery.md, "Architectural rule").
+#
+#   stable-update, fast-update, feature branches -> pre-alpha
+#   pre-alpha                             -> alpha
+#   alpha                                        -> main
+#   backup-stable, backup-incremental            <- never by pull request (release workflows only)
+#
+# Make "Promotion guard" a required check on main, alpha, pre-alpha and both update lanes.
+name: Promotion guard
+
+on:
+  pull_request:
+    branches: [main, alpha, pre-alpha, stable-update, fast-update, backup-stable, backup-incremental]
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: Promotion guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: ci/release }
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: "10.0.x" }
+      - name: Is this a legal promotion step?
+        env:                       # branch names via env, never pasted into the script (injection)
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+        run: dotnet run ci/release/release.cs -- guard --base "$BASE" --head "$HEAD"

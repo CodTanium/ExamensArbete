@@ -18,7 +18,7 @@
 - [ ] Architecture diagram + ADRs reviewed
 - [ ] Solution skeleton: Vaultline.Api, Vaultline.BuildingBlocks, Vaultline.Worker, frontend/vaultline-web (Vite + React + TS), tests/
 - [ ] docker-compose.yml (API, web, SQL Server), .env.example
-- [ ] CI: GitHub Actions build + test on every push
+- [ ] CI: GitHub Actions build + test on every push (release gate, Dependabot lanes, alerts, rollback written 2026-12-05: [docs/release-verification-recovery.md](../docs/release-verification-recovery.md); selftest 38/38; not run on GitHub yet; stages skip until the solution exists)
 
 **Phase 2: identity and multi-tenancy (weeks 3-5)**
 - [ ] Registration + sign-in (ASP.NET Core Identity)

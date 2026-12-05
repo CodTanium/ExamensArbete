@@ -1,0 +1,183 @@
+# The release gate (docs/release-verification-recovery.md). Five independent verifiers;
+# the last job, "Release gate", is the ONE required status check on pre-alpha, alpha and main.
+#
+#   Stage 1  Build & tests        dotnet build + test, frontend build (when the code exists)
+#   Stage 2  SonarQube            quality gate (when the SONAR_TOKEN secret exists)
+#   Stage 3  Tenant isolation     tests in Category=TenantIsolation: Tenant A never sees Tenant B
+#   Stage 4  Regression & security NuGet + npm known vulnerabilities, Playwright e2e (when present)
+#   Stage 5  Online staging       /health on STAGING_URL (repository variable)
+#
+# A stage whose code or setting does not exist yet is SKIPPED, and the gate shows it as skipped,
+# never as passed. Failures open alert issues through alert-router.yml.
+name: Verify (release gate)
+
+on:
+  pull_request:
+    branches: [pre-alpha, alpha, main, stable-update, fast-update]
+  push:
+    branches: [pre-alpha, alpha, stable-update, fast-update]
+  workflow_call:
+    inputs:
+      ref:
+        description: Exact commit to verify (the frozen release candidate)
+        type: string
+        required: true
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ inputs.ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REF: ${{ inputs.ref || github.sha }}
+  DOTNET_NOLOGO: "1"
+  SLN: Vaultline.sln
+  WEB: frontend/vaultline-web
+
+jobs:
+  detect:
+    name: What exists yet?
+    runs-on: ubuntu-latest
+    outputs:
+      dotnet: ${{ steps.d.outputs.dotnet }}
+      web: ${{ steps.d.outputs.web }}
+      e2e: ${{ steps.d.outputs.e2e }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.REF }}" }
+      - id: d
+        run: |
+          [[ -f "$SLN" ]] && echo "dotnet=true" >> "$GITHUB_OUTPUT" || echo "dotnet=false" >> "$GITHUB_OUTPUT"
+          [[ -f "$WEB/package.json" ]] && echo "web=true" >> "$GITHUB_OUTPUT" || echo "web=false" >> "$GITHUB_OUTPUT"
+          [[ -d tests/e2e ]] && echo "e2e=true" >> "$GITHUB_OUTPUT" || echo "e2e=false" >> "$GITHUB_OUTPUT"
+      - name: Release rules self-test (always)
+        uses: actions/setup-dotnet@v5
+        with: { dotnet-version: "10.0.x" }
+      - run: dotnet run ci/release/release.cs -- selftest
+
+  build:
+    name: Stage 1 · Build & tests
+    needs: detect
+    if: needs.detect.outputs.dotnet == 'true' || needs.detect.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.REF }}" }
+      - uses: actions/setup-dotnet@v5
+        if: needs.detect.outputs.dotnet == 'true'
+        with: { dotnet-version: "10.0.x" }
+      - name: dotnet build + test (all tests except tenant isolation, which is stage 3)
+        if: needs.detect.outputs.dotnet == 'true'
+        run: |
+          dotnet build "$SLN" -c Release
+          dotnet test "$SLN" -c Release --no-build --filter "Category!=TenantIsolation"
+      - uses: actions/setup-node@v6
+        if: needs.detect.outputs.web == 'true'
+        with: { node-version: "24", cache: npm, cache-dependency-path: "${{ env.WEB }}/package-lock.json" }
+      - name: Frontend build (npm ci = exact versions from the lock file)
+        if: needs.detect.outputs.web == 'true'
+        working-directory: ${{ env.WEB }}
+        run: |
+          npm ci
+          npm run build
+
+  sonar:
+    name: Stage 2 · SonarQube
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - name: Not configured
+        if: env.SONAR_TOKEN == ''
+        run: echo "::notice title=SonarQube skipped::SONAR_TOKEN is not set. This stage is SKIPPED, not passed."
+      - uses: actions/checkout@v4
+        if: env.SONAR_TOKEN != ''
+        with: { ref: "${{ env.REF }}", fetch-depth: 0 }
+      - name: Scan and wait for the quality gate
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v6
+        env:
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL || 'https://sonarcloud.io' }}
+        with:
+          args: >
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY || 'vaultline' }}
+            -Dsonar.qualitygate.wait=true
+
+  tenant:
+    name: Stage 3 · Tenant isolation
+    needs: detect
+    if: needs.detect.outputs.dotnet == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.REF }}" }
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: "10.0.x" }
+      - name: Cross-tenant negative tests (A cannot read, change, delete, download or search B)
+        run: |
+          dotnet test "$SLN" -c Release --filter "Category=TenantIsolation" --logger "trx;LogFileName=tenant.trx" --results-directory tr
+          total=$(grep -o 'total="[0-9]*"' tr/*.trx | head -1 | grep -o '[0-9]*' || echo 0)
+          echo "Tenant isolation tests run: $total" >> "$GITHUB_STEP_SUMMARY"
+          [[ "$total" -gt 0 ]] || { echo "::error::No TenantIsolation tests found. Isolation is a security boundary: zero tests is a failure."; exit 1; }
+
+  regression:
+    name: Stage 4 · Regression & security
+    needs: detect
+    if: needs.detect.outputs.dotnet == 'true' || needs.detect.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.REF }}" }
+      - uses: actions/setup-dotnet@v5
+        if: needs.detect.outputs.dotnet == 'true'
+        with: { dotnet-version: "10.0.x" }
+      - name: NuGet known vulnerabilities
+        if: needs.detect.outputs.dotnet == 'true'
+        run: |
+          dotnet list "$SLN" package --vulnerable --include-transitive | tee nuget-vuln.txt
+          if grep -qE "^\s+>\s" nuget-vuln.txt; then echo "::error::Vulnerable NuGet package found"; exit 1; fi
+      - uses: actions/setup-node@v6
+        if: needs.detect.outputs.web == 'true'
+        with: { node-version: "24" }
+      - name: npm audit (production dependencies, high and critical)
+        if: needs.detect.outputs.web == 'true'
+        working-directory: ${{ env.WEB }}
+        run: npm audit --omit=dev --audit-level=high
+      - name: Playwright e2e
+        if: needs.detect.outputs.e2e == 'true'
+        run: |
+          npx --yes playwright install --with-deps chromium
+          npx playwright test
+
+  staging:
+    name: Stage 5 · Online staging
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.REF }}", sparse-checkout: ci/release }
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: "10.0.x" }
+      - name: Staging health
+        run: >
+          dotnet run ci/release/release.cs -- health --url "${{ vars.STAGING_URL }}"
+          --check "/health=Healthy" --max-ms 5000
+
+  gate:
+    name: Release gate
+    if: always()
+    needs: [detect, build, sonar, tenant, regression, staging]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.REF }}", sparse-checkout: ci/release }
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: "10.0.x" }
+      - name: All required checks must pass
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: dotnet run ci/release/release.cs -- gate

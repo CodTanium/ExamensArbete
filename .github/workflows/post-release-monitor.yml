@@ -1,0 +1,77 @@
+# Post-release monitoring (docs/release-verification-recovery.md, "Bad version found later").
+# Keeps checking production after the release pipeline has finished.
+#
+#   checks   the /health endpoint (status, expected text "Healthy", response time)
+#   failure  ALL THREE alerts (build, verification, production) from one incident record;
+#            repeated failures of the same release update that incident instead of new mails
+#   AUTO_ROLLBACK=true (repository variable): also starts rollback.yml once per incident
+#   success  closes an open incident for this release as "recovered"
+#
+# PRODUCTION_URL empty -> skipped (shown as skipped, never as passed).
+name: Post-release monitor
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+concurrency:
+  group: post-release-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: Monitor production
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      URL: ${{ vars.PRODUCTION_URL }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, ref: main }
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: "10.0.x" }
+      - id: rel
+        name: Which release is live?
+        run: |
+          echo "tag=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo unreleased)" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - id: h
+        name: Production checks
+        run: >
+          dotnet run ci/release/release.cs -- health --url "$URL"
+          --check "/health=Healthy" --max-ms 3000
+      - name: Issue detected -> all three alerts (one incident)
+        if: failure() && steps.h.outcome == 'failure'
+        env:
+          FAILURES: ${{ steps.h.outputs.failures }}
+          TAG: ${{ steps.rel.outputs.tag }}
+          SHA: ${{ steps.rel.outputs.sha }}
+          AUTO: ${{ vars.AUTO_ROLLBACK }}
+        run: |
+          set -euo pipefail
+          out=$(dotnet run ci/release/release.cs -- alert --phase post --category production \
+            --check "post-release monitor" --summary "$FAILURES" \
+            --repo "$GITHUB_REPOSITORY" --environment production --branch main --sha "$SHA" --release "$TAG" \
+            --run-url "$RUN_URL" \
+            --rollback "$([[ "$AUTO" == true ]] && echo 'automatic rollback started' || echo 'manual decision needed (rollback.yml)')")
+          echo "$out"
+          # rollback only when this run CREATED the incident, not on every repeated failing probe
+          if [[ "$AUTO" == true ]] && grep -q '^create' <<< "$out"; then
+            gh workflow run rollback.yml -f current="$TAG" -f reason="post-release monitor: $FAILURES"
+          fi
+      - name: Healthy -> close an open incident for this release
+        if: success() && steps.h.outputs.status == 'passed'
+        env:
+          TAG: ${{ steps.rel.outputs.tag }}
+        run: >
+          dotnet run ci/release/release.cs -- alert --phase post --category production
+          --check "post-release monitor" --summary "All production checks pass again."
+          --state recovered --rollback "recovery confirmed by the monitor"
+          --repo "$GITHUB_REPOSITORY" --environment production --branch main --release "$TAG" --run-url "$RUN_URL"

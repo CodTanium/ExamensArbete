@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,">
+<title>Vaultline · from idea to code</title>
+<style>
+:root{--bg:#0b1020;--panel:#121a33;--panel2:#18223f;--line:#263259;--text:#e6eaf5;--dim:#9aa6c7;--acc:#22d3ee;--acc2:#a78bfa;--warn:#f59e0b;--ok:#34d399;--bad:#f43f5e;--idea:#facc15;--post:#f472b6}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}code{font:13px ui-monospace,Consolas,monospace;background:#070b17;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:#c7f9ff}
+header{padding:64px 24px 44px;text-align:center;background:radial-gradient(1200px 500px at 50% -10%,rgba(34,211,238,.18),transparent),radial-gradient(800px 400px at 85% 10%,rgba(167,139,250,.16),transparent);border-bottom:1px solid var(--line)}
+.kicker{letter-spacing:.2em;text-transform:uppercase;color:var(--acc);font-size:13px;font-weight:600}
+h1{font-size:clamp(36px,6vw,64px);margin:.12em 0;background:linear-gradient(90deg,#fff,#a5f3fc 45%,#c4b5fd);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-size:19px;color:var(--dim);max-width:760px;margin:0 auto}.back{display:inline-block;margin-top:18px;font-size:14px}
+main{max-width:1080px;margin:0 auto;padding:32px 24px 80px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px 30px;margin-bottom:22px}
+h2{margin:0 0 14px;font-size:23px;display:flex;align-items:center;gap:12px}h2 .no{display:inline-grid;place-items:center;min-width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#0b1020;font-size:15px;font-weight:800}
+.lead{font-size:18px;color:#c7d2fe}
+.svgwrap{background:#070b17;border:1px solid var(--line);border-radius:14px;padding:10px}
+.flow{stroke-dasharray:8 8;animation:dash 1.2s linear infinite}@keyframes dash{to{stroke-dashoffset:-16}}@media (prefers-reduced-motion:reduce){.flow{animation:none}}
+.road{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:8px}@media(max-width:860px){.road{grid-template-columns:repeat(2,1fr)}}
+.ph{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:13px}.ph b{display:block;font-size:14px;margin-bottom:4px}
+.ph .st{display:inline-block;margin-top:6px;font-size:11px;border-radius:999px;padding:1px 8px;border:1px solid var(--line);color:var(--dim)}
+.ph.done{border-color:var(--ok)}.ph.done .st{border-color:var(--ok);color:#a7f3d0}.ph.part .st{border-color:var(--warn);color:#fde68a}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--dim);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.06em}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.box{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}.box h3{margin:0 0 6px;font-size:16px;color:#c7d2fe}.box p{margin:0;color:var(--dim);font-size:14px}
+.honest{border-left:4px solid var(--warn);background:rgba(245,158,11,.07);padding:12px 16px;border-radius:10px;color:#fde68a}
+footer{color:var(--dim);font-size:13px;text-align:center;margin-top:30px}
+</style></head>
+<body>
+<header>
+  <div class="kicker">Vaultline · how it is built</div>
+  <h1>From idea to code</h1>
+  <p class="sub">Vaultline grows along one line: the <b style="color:var(--idea)">idea</b> is written down and decided, then built as <b style="color:var(--acc)">code</b> that tests prove, then <b style="color:var(--post)">posted</b> as evidence. This page shows where the project is on that line.</p>
+  <a class="back" href="index.html">← Architecture and full plan</a>
+</header>
+<main>
+
+<section>
+  <h2><span class="no">1</span>The line</h2>
+  <div class="svgwrap">
+  <svg viewBox="0 0 1000 210" role="img" aria-label="idea, code, post">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#9aa6c7"/></marker></defs>
+    <g font-family="system-ui" text-anchor="middle">
+      <g transform="translate(160,100)"><rect x="-120" y="-62" width="240" height="124" rx="18" fill="#facc1512" stroke="#facc15" stroke-width="2"/><text y="-22" font-size="22" font-weight="800" fill="#fef08a">IDEA</text><text y="4" font-size="13" fill="#c7d2fe">architecture · 10 ADRs</text><text y="24" font-size="13" fill="#c7d2fe">20-week plan</text><text y="48" font-size="12" fill="#34d399">✓ done</text></g>
+      <g transform="translate(500,100)"><rect x="-120" y="-62" width="240" height="124" rx="18" fill="#22d3ee12" stroke="#22d3ee" stroke-width="2"/><text y="-22" font-size="22" font-weight="800" fill="#a5f3fc">CODE</text><text y="4" font-size="13" fill="#c7d2fe">release gate + CI ready</text><text y="24" font-size="13" fill="#c7d2fe">application: next</text><text y="48" font-size="12" fill="#f59e0b">◐ started</text></g>
+      <g transform="translate(840,100)"><rect x="-120" y="-62" width="240" height="124" rx="18" fill="#f472b612" stroke="#f472b6" stroke-width="2" stroke-dasharray="6 5"/><text y="-22" font-size="22" font-weight="800" fill="#fbcfe8">POST</text><text y="4" font-size="13" fill="#c7d2fe">tested features,</text><text y="24" font-size="13" fill="#c7d2fe">shown as evidence</text><text y="48" font-size="12" fill="#9aa6c7">○ later</text></g>
+      <path d="M282 100 H 376" stroke="#22d3ee" stroke-width="3" class="flow" marker-end="url(#ar)"/>
+      <path d="M622 100 H 716" stroke="#f472b6" stroke-width="3" class="flow" marker-end="url(#ar)"/>
+    </g>
+  </svg>
+  </div>
+  <p class="lead">Rule of the line: a feature counts as built only when a test passes, and it is only claimed once it is built.</p>
+</section>
+
+<section>
+  <h2><span class="no">2</span>Where the project is</h2>
+  <div class="road">
+    <div class="ph part"><b>1 · Foundations</b>skeleton, Docker, CI<br><span class="st">CI ready · code next</span></div>
+    <div class="ph"><b>2 · Identity + tenancy</b>sign-in, tenants, isolation tests<br><span class="st">planned</span></div>
+    <div class="ph"><b>3 · Workflows</b>workspaces, tasks, React screens<br><span class="st">planned</span></div>
+    <div class="ph"><b>4 · Documents</b>secure storage, worker, outbox<br><span class="st">planned</span></div>
+    <div class="ph"><b>5 · Plans</b>entitlements, Stripe test mode<br><span class="st">planned</span></div>
+    <div class="ph"><b>6 · AI assistant</b>tenant-scoped RAG<br><span class="st">planned</span></div>
+    <div class="ph"><b>7 · Hardening</b>observability, Azure, demo<br><span class="st">planned</span></div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">3</span>How code reaches production: the release gate</h2>
+  <p>Built before the first feature, so every feature walks the same safe path. First designed during an internship on a production XML parser, then rebuilt in C# for Vaultline.</p>
+  <div class="grid3">
+    <div class="box"><h3>Two update lanes</h3><p>Dependabot proposes updates in a careful weekly lane (with a cooldown) and a fast daily lane. Both enter only through the gate.</p></div>
+    <div class="box"><h3>Five verifiers</h3><p>Build + tests · SonarQube · <b>tenant isolation</b> · vulnerabilities + e2e · staging health. One red check stops promotion.</p></div>
+    <div class="box"><h3>One path to main</h3><p>update lane → pre-alpha → alpha → main. A guard blocks every other pull request.</p></div>
+    <div class="box"><h3>Three alerts</h3><p>Build, verification and production alerts. After a release, any problem sends all three, with one incident ID and no alert storms.</p></div>
+    <div class="box"><h3>Two backups</h3><p>The previous release (copied before every release) and the last stable one (promoted only after 72 h of quiet production).</p></div>
+    <div class="box"><h3>Rollback</h3><p>Redeploys a checksum-verified earlier release, previous first and stable second, then checks health again.</p></div>
+  </div>
+  <p style="margin-top:14px">Files: <code>.github/workflows/</code> · rules in <code>ci/release/release.cs</code> (38 self-checks) · explainer <code>docs/release-verification-recovery.md</code>.</p>
+  <p class="honest"><b>Honest status:</b> the rules pass their self-test and the workflows are syntax-checked locally. They have not run on GitHub yet, and stages without application code show "skipped", never "passed".</p>
+</section>
+
+<section>
+  <h2><span class="no">4</span>Why this matters to a team</h2>
+  <table>
+    <tr><th>Practice</th><th>Where it shows</th></tr>
+    <tr><td>C#, ASP.NET Core, EF Core, SQL Server</td><td>the application (phases 1–3)</td></tr>
+    <tr><td>Testing as the definition of done</td><td>tenant-isolation tests are a required gate stage</td></tr>
+    <tr><td>CI/CD with GitHub Actions</td><td>the release gate, release and rollback workflows</td></tr>
+    <tr><td>Security by design</td><td>tenant isolation, secrets outside git, signed webhooks</td></tr>
+    <tr><td>Documented decisions</td><td>10 architecture decision records</td></tr>
+    <tr><td>AI with boundaries (RAG)</td><td>retrieval filtered by tenant, not by prompt (phase 6)</td></tr>
+  </table>
+</section>
+
+<footer>Vaultline · YH graduation project · website/idea-to-code.html</footer>
+</main>
+</body></html>

@@ -1,0 +1,53 @@
+# TEST -> VERIFY -> RELEASE -> MONITOR -> STABILIZE -> BACKUP
+# (docs/release-verification-recovery.md, "When does a release become stable?")
+#
+# A release becomes backup-stable only when ALL of these hold:
+#   - it has been in production for the observation period (OBSERVATION_HOURS, default 72)
+#   - no open release-blocking incident
+#   - the latest post-release monitor run is green
+#   - a reviewer approves (environment "production")
+name: Promote to stable backup
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to approve as stable (e.g. v1.5.0)
+        required: true
+
+permissions:
+  contents: write
+  issues: read
+  actions: read
+
+jobs:
+  promote:
+    name: Promote release to backup-stable
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+      HOURS: ${{ vars.OBSERVATION_HOURS || '72' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: "10.0.x" }
+      - name: Is the release eligible?
+        run: |
+          set -euo pipefail
+          git rev-parse -q --verify "refs/tags/$TAG^{commit}" >/dev/null || { echo "::error::no tag $TAG"; exit 1; }
+          git merge-base --is-ancestor "$TAG" origin/main || { echo "::error::$TAG is not on main"; exit 1; }
+          released=$(git log -1 --format=%cI "$TAG")
+          blocking=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --label release-blocking --json number -q length)
+          last=$(gh run list -R "$GITHUB_REPOSITORY" --workflow post-release-monitor.yml --limit 1 --json conclusion -q '.[0].conclusion // ""')
+          dotnet run ci/release/release.cs -- stable-check --released-at "$released" --hours "$HOURS" \
+            --open-blocking "$blocking" --monitor-green "$([[ "$last" == success ]] && echo true || echo false)"
+      - name: Move backup-stable to the release
+        run: |
+          set -euo pipefail
+          commit=$(git rev-parse "$TAG^{commit}")
+          git push origin "$commit:refs/heads/backup-stable" --force
+          [[ "$(git ls-remote origin refs/heads/backup-stable | cut -f1)" == "$commit" ]]
+          echo "✅ backup-stable = $TAG ($commit)" >> "$GITHUB_STEP_SUMMARY"

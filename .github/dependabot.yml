@@ -1,5 +1,59 @@
+# Dependabot in two lanes (docs/release-verification-recovery.md, "Two update strategies").
+#   STABLE lane -> stable-update: weekly, with a cooldown (others find a release's bugs first), pinned by lock files.
+#   FAST lane   -> fast-update:   daily, no cooldown, to find problems early.
+# Both reach pre-alpha only through a pull request that passes verify.yml (promotion-guard.yml).
+# Minor + patch updates are grouped per ecosystem; majors stay one PR each.
+# NuGet and npm folders appear in phase 1 (solution skeleton); until then those entries find nothing.
+# Note: Dependabot SECURITY updates ignore target-branch; re-target such a PR to pre-alpha.
 version: 2
 updates:
+  # ---------------------------------------------------------------- STABLE lane
+  - package-ecosystem: nuget
+    directory: /
+    target-branch: stable-update
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7, semver-major-days: 30, semver-minor-days: 14, semver-patch-days: 7 }
+    labels: [dependencies, lane:stable]
+    groups:
+      nuget-minor-patch: { patterns: ["*"], update-types: [minor, patch] }
+  - package-ecosystem: npm
+    directory: /frontend/vaultline-web
+    target-branch: stable-update
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7, semver-major-days: 30, semver-minor-days: 14, semver-patch-days: 7 }
+    labels: [dependencies, lane:stable]
+    groups:
+      npm-minor-patch: { patterns: ["*"], update-types: [minor, patch] }
   - package-ecosystem: github-actions
     directory: /
-    schedule: {interval: weekly}
+    target-branch: stable-update
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7, semver-major-days: 30 }
+    labels: [dependencies, lane:stable]
+    groups:
+      actions-minor-patch: { patterns: ["*"], update-types: [minor, patch] }
+  # ---------------------------------------------------------------- FAST lane
+  - package-ecosystem: nuget
+    directory: /
+    target-branch: fast-update
+    schedule: { interval: daily }
+    labels: [dependencies, lane:fast]
+    open-pull-requests-limit: 5
+    groups:
+      nuget-minor-patch: { patterns: ["*"], update-types: [minor, patch] }
+  - package-ecosystem: npm
+    directory: /frontend/vaultline-web
+    target-branch: fast-update
+    schedule: { interval: daily }
+    labels: [dependencies, lane:fast]
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-patch: { patterns: ["*"], update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: fast-update
+    schedule: { interval: daily }
+    labels: [dependencies, lane:fast]
+    open-pull-requests-limit: 5
+    groups:
+      actions-minor-patch: { patterns: ["*"], update-types: [minor, patch] }

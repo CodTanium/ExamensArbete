@@ -1,0 +1,86 @@
+# Recovery (docs/release-verification-recovery.md, "Recovery order").
+# Redeploys an earlier immutable release artifact; it never merges a backup branch into main.
+#
+#   Attempt 1  the release before the broken one (incremental recovery point)
+#   Attempt 2  the last approved stable release (the v-tag on backup-stable), if attempt 1 fails
+#
+# Before each attempt the artifact is downloaded and its SHA-256 checked; after each deploy
+# production health is checked. Every state change updates the SAME incident (all three alerts).
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      current:
+        description: The broken release tag (e.g. v1.5.1)
+        required: true
+      reason:
+        description: Why (goes into the incident)
+        required: true
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: release-main            # never at the same time as a release
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    name: Recover production
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CURRENT: ${{ inputs.current }}
+      REASON: ${{ inputs.reason }}
+      DEPLOY_WEBHOOK: ${{ secrets.DEPLOY_WEBHOOK }}
+      URL: ${{ vars.PRODUCTION_URL }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: "10.0.x" }
+      - id: plan
+        name: Resolve recovery targets
+        run: |
+          set -euo pipefail
+          stable=$(git tag --points-at origin/backup-stable --list 'v*' | sort -V | tail -1 || true)
+          dotnet run ci/release/release.cs -- rollback-plan --current "$CURRENT" --stable "$stable" \
+            || echo "::warning::no recovery target found; the next step reports rollback-failed"
+      - name: Attempt 1 (incremental), then attempt 2 (stable)
+        env:
+          ATTEMPTS: ${{ steps.plan.outputs.attempts }}
+        run: |
+          set -uo pipefail
+          alert() {  # $1 state, $2 rollback text
+            dotnet run ci/release/release.cs -- alert --phase post --category production \
+              --check "rollback" --summary "$REASON" --state "$1" --rollback "$2" \
+              --repo "$GITHUB_REPOSITORY" --environment production --branch main --release "$CURRENT" --run-url "$RUN_URL"
+          }
+          alert rollback-started "rollback from $CURRENT started; targets: $ATTEMPTS"
+          for target in $ATTEMPTS; do
+            echo "::group::Attempt: $target"
+            rm -rf art && mkdir art
+            if ! gh release download "$target" -D art -p 'SHA256SUMS' -p '*.tar.gz' \
+               || ! (cd art && sha256sum -c SHA256SUMS); then
+              echo "::warning::$target artifact missing or checksum wrong; next target"; echo "::endgroup::"; continue
+            fi
+            if [[ -z "$DEPLOY_WEBHOOK" ]]; then
+              echo "::error::No DEPLOY_WEBHOOK secret: deploy $target by hand (the deploy steps in docs/HANDOVER), then rerun post-release-monitor.yml"
+              alert rollback-failed "verified $target but cannot deploy automatically (no DEPLOY_WEBHOOK); deploy by hand"
+              exit 1
+            fi
+            curl -fsS -X POST -H "Content-Type: application/json" \
+              -d "{\"tag\":\"$target\",\"repository\":\"$GITHUB_REPOSITORY\",\"rollback\":true}" "$DEPLOY_WEBHOOK" || { echo "::endgroup::"; continue; }
+            sleep 60
+            if dotnet run ci/release/release.cs -- health --url "$URL" --check "/health=Healthy"; then
+              alert recovered "recovered on $target; health pass"
+              echo "✅ recovered on $target" >> "$GITHUB_STEP_SUMMARY"; exit 0
+            fi
+            echo "::endgroup::"
+          done
+          alert rollback-failed "every recovery target failed: $ATTEMPTS"
+          exit 1

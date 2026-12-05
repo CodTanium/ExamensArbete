@@ -1,0 +1,163 @@
+# The production release procedure (docs/release-verification-recovery.md, "Release procedure").
+# Manual only, and the "production" environment asks a reviewer to approve before anything
+# touches main. Steps, in order:
+#
+#   1 freeze      the exact alpha commit (the release candidate) and the current main
+#   2 verify      the full release gate again, on that exact commit
+#   3 backup      current main -> backup-incremental, then check the copy matches main
+#   4 merge       alpha -> main with a merge commit (never squash); same tree as the tested commit
+#   5 artifact    tag vX.Y.Z + GitHub release with an immutable source archive and SHA256SUMS
+#   6 deploy      DEPLOY_WEBHOOK secret if set; otherwise a clear "deploy by hand" notice
+#   7 online      production health; failure -> all three alerts (+ rollback if allowed)
+#
+# backup-stable is NOT touched here: promote-stable.yml does that after the observation period.
+name: Release to main
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version without v (e.g. 1.5.1)
+        required: true
+      candidate_sha:
+        description: Exact alpha commit to release (empty = current alpha head)
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  freeze:
+    name: 1 · Freeze release candidate
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.f.outputs.sha }}
+      main_sha: ${{ steps.f.outputs.main_sha }}
+      tag: ${{ steps.f.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: "10.0.x" }
+      - id: f
+        env:
+          VERSION: ${{ inputs.version }}
+          CANDIDATE: ${{ inputs.candidate_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must be X.Y.Z"; exit 1; }
+          tag="v$VERSION"
+          git rev-parse -q --verify "refs/tags/$tag" && { echo "::error::$tag already exists"; exit 1; }
+          alpha=$(git rev-parse origin/alpha)
+          sha=${CANDIDATE:-$alpha}
+          [[ "$(git rev-parse "$sha")" == "$alpha" ]] || { echo "::error::candidate is not the head of alpha"; exit 1; }
+          main=$(git rev-parse origin/main)
+          git merge-base --is-ancestor "$main" "$sha" || { echo "::error::main has commits that alpha lacks; bring them to alpha first so the tested tree is the released tree"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"; echo "main_sha=$main" >> "$GITHUB_OUTPUT"; echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Candidate $sha (alpha), main $main, tag $tag" >> "$GITHUB_STEP_SUMMARY"
+
+  verify:
+    name: 2 · Final production checks
+    needs: freeze
+    uses: ./.github/workflows/verify.yml
+    with:
+      ref: ${{ needs.freeze.outputs.sha }}
+    secrets: inherit
+
+  release:
+    name: 3-5 · Backup, merge, tag
+    needs: [freeze, verify]
+    runs-on: ubuntu-latest
+    environment: production          # a reviewer approves here; set it in Settings -> Environments
+    permissions:
+      contents: write
+    env:
+      SHA: ${{ needs.freeze.outputs.sha }}
+      MAIN_SHA: ${{ needs.freeze.outputs.main_sha }}
+      TAG: ${{ needs.freeze.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, ref: main }
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: "10.0.x" }
+      - name: 3 · Back up main to backup-incremental and verify the copy
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$MAIN_SHA" ]] || { echo "::error::main moved since freeze"; exit 1; }
+          git push origin "$MAIN_SHA:refs/heads/backup-incremental" --force
+          copy=$(git ls-remote origin refs/heads/backup-incremental | cut -f1)
+          [[ "$copy" == "$MAIN_SHA" ]] || { echo "::error::backup-incremental is $copy, expected $MAIN_SHA"; exit 1; }
+          echo "✅ backup-incremental = $MAIN_SHA (previous production)" >> "$GITHUB_STEP_SUMMARY"
+      - name: 4 · Merge alpha into main (merge commit, same tree as the tested commit)
+        run: |
+          set -euo pipefail
+          git config user.name "vaultline-release"; git config user.email "vaultline-release@users.noreply.github.com"
+          git merge --no-ff "$SHA" -m "Release $TAG (alpha $SHA)"
+          git diff --quiet "$SHA" HEAD || { echo "::error::merged tree differs from the verified commit"; exit 1; }
+          git tag -a "$TAG" -m "Vaultline $TAG (verified commit $SHA)"
+          git push origin HEAD:main "$TAG"
+      - name: 5 · Immutable release artifact
+        run: |
+          set -euo pipefail
+          git archive --format=tar.gz --prefix="vaultline-$TAG/" -o "vaultline-$TAG-source.tar.gz" "$TAG"
+          sha256sum "vaultline-$TAG-source.tar.gz" > SHA256SUMS
+          gh release create "$TAG" "vaultline-$TAG-source.tar.gz" SHA256SUMS --title "Vaultline $TAG" \
+            --notes "Verified commit $SHA. Previous production: $MAIN_SHA (backup-incremental)."
+
+  deploy:
+    name: 6 · Deploy
+    needs: [freeze, release]
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      DEPLOY_WEBHOOK: ${{ secrets.DEPLOY_WEBHOOK }}
+      TAG: ${{ needs.freeze.outputs.tag }}
+    steps:
+      - name: Deploy the exact release
+        run: |
+          if [[ -z "$DEPLOY_WEBHOOK" ]]; then
+            echo "::warning title=Deploy by hand::No DEPLOY_WEBHOOK secret. Deploy $TAG with docker compose / Azure, then run post-release-monitor.yml."
+            exit 0
+          fi
+          curl -fsS -X POST -H "Content-Type: application/json" \
+            -d "{\"tag\":\"$TAG\",\"repository\":\"$GITHUB_REPOSITORY\"}" "$DEPLOY_WEBHOOK"
+
+  online:
+    name: 7 · Online verification
+    needs: [freeze, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.freeze.outputs.tag }}
+      SHA: ${{ needs.freeze.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: ci/release }
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: "10.0.x" }
+      - id: h
+        name: Production health
+        run: >
+          dotnet run ci/release/release.cs -- health --url "${{ vars.PRODUCTION_URL }}"
+          --check "/health=Healthy" --max-ms 3000
+      - name: Post-release issue -> all three alerts, then rollback if allowed
+        if: failure()
+        env:
+          FAILURES: ${{ steps.h.outputs.failures }}
+          AUTO: ${{ vars.AUTO_ROLLBACK }}
+        run: |
+          dotnet run ci/release/release.cs -- alert --phase post --category production \
+            --check "online verification after release" --summary "$FAILURES" \
+            --repo "$GITHUB_REPOSITORY" --environment production --branch main --sha "$SHA" --release "$TAG" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --rollback "$([[ "$AUTO" == true ]] && echo 'automatic rollback started' || echo 'manual decision needed (rollback.yml)')"
+          if [[ "$AUTO" == true ]]; then gh workflow run rollback.yml -f current="$TAG" -f reason="online verification failed"; fi

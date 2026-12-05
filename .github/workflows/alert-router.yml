@@ -1,0 +1,55 @@
+# Pre-release alerts (docs/release-verification-recovery.md, "Three alert categories").
+# Runs after "Verify (release gate)" finishes. It runs here, not inside verify.yml, because
+# pull requests from Dependabot get a read-only token there; workflow_run gets write rights.
+#
+#   Stage 1 failed            -> BUILD ALERT         (alert:build)
+#   Stage 2, 3 or 4 failed    -> VERIFICATION ALERT  (alert:verification)
+#   Stage 5 failed            -> PRODUCTION ALERT    (alert:production)
+#
+# Each alert is a GitHub issue; GitHub e-mails it to everyone who watches the repository.
+# The same branch + commit + check reuses its open issue (no alert storm).
+name: Alert router
+
+on:
+  workflow_run:
+    workflows: ["Verify (release gate)"]
+    types: [completed]
+
+permissions:
+  contents: read
+  issues: write
+  actions: read
+
+jobs:
+  route:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_URL: ${{ github.event.workflow_run.html_url }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: ci/release }
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: "10.0.x" }
+      - name: Open one alert per failed category
+        run: |
+          gh run view "$RUN_ID" -R "$GITHUB_REPOSITORY" --json jobs \
+            -q '.jobs[] | select(.conclusion=="failure") | [.name, .url] | @tsv' > failed.tsv
+          cat failed.tsv
+          while IFS=$'\t' read -r name url; do
+            case "$name" in
+              "Stage 1"*) cat=build ;;
+              "Stage 2"*|"Stage 3"*|"Stage 4"*) cat=verification ;;
+              "Stage 5"*) cat=production ;;
+              *) continue ;;              # the gate job itself only repeats the others
+            esac
+            dotnet run ci/release/release.cs -- alert --phase pre --category "$cat" \
+              --check "$name" --summary "$name failed on $BRANCH at ${SHA:0:7}. See the job log." \
+              --repo "$GITHUB_REPOSITORY" --branch "$BRANCH" --sha "$SHA" --pr "$PR" \
+              --run-url "$RUN_URL" --log-url "$url"
+          done < failed.tsv
