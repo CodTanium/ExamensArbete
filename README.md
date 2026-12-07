@@ -13,6 +13,8 @@
 
 ---
 
+> 🎓 **Examensarbete:** arbetsplan och mål på svenska → [ARBETSPLAN.md](ARBETSPLAN.md) · PDF: [work/teacher/arbetsplan.pdf](work/teacher/arbetsplan.pdf)
+
 ## What it is
 Vaultline lets several independent companies use one hosted application while their users, records, files, subscriptions and AI knowledge stay separated. Built with ASP.NET Core and React as a YH graduation project.
 

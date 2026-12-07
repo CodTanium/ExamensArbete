@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<title>Examensarbete – arbetsplan och mål (Vaultline)</title>
+<style>
+  @page { size: A4; margin: 16mm 18mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.4; color: #1a1a1a; margin: 0; }
+  h1 { font-size: 17pt; margin: 0 0 2px; color: #14324f; }
+  .meta { color: #444; margin: 0 0 10px; }
+  h2 { font-size: 12pt; margin: 12px 0 4px; color: #14324f; border-bottom: 1px solid #c9d3de; padding-bottom: 2px; }
+  p { margin: 4px 0; }
+  ul { margin: 4px 0; padding-left: 18px; }
+  li { margin: 1px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 9.8pt; margin-top: 4px; }
+  th, td { border: 1px solid #c9d3de; padding: 3px 6px; text-align: left; vertical-align: top; }
+  th { background: #eef2f6; }
+  td:first-child { white-space: nowrap; }
+  .note { margin-top: 12px; padding: 6px 10px; border-left: 4px solid #d08a00; background: #fff6e5; font-weight: 600; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+<h1>Examensarbete: arbetsplan och mål</h1>
+<p class="meta"><b>Projekt:</b> Vaultline – en SaaS-plattform för flera organisationer (multi-tenant)<br>
+<b>Utbildning:</b> Mjukvaruutvecklare .NET (fullstack)<br>
+<b>Repo:</b> <a href="https://github.com/CodTanium/ExamensArbete">https://github.com/CodTanium/ExamensArbete</a></p>
+
+<h2>Mål</h2>
+<p>Jag ska bygga Vaultline, en webbplattform som flera organisationer (tenants) kan dela säkert. Varje organisation ser bara sin egen data. Projektet visar att jag kan designa, bygga, testa och driftsätta ett komplett fullstack-system på samma sätt som man gör i riktiga företag.</p>
+
+<h2>Teknik</h2>
+<ul>
+  <li><b>Backend:</b> ASP.NET Core (.NET 10), EF Core, SQL Server</li>
+  <li><b>Frontend:</b> React med TypeScript (Vite)</li>
+  <li><b>Arkitektur:</b> modulär monolit, med 10 dokumenterade arkitekturbeslut (ADR)</li>
+  <li><b>Kvalitet:</b> automatiska tester (enhet, integration, Playwright end-to-end), CI med GitHub Actions, Docker</li>
+  <li><b>Extra:</b> Stripe (testläge) för prenumerationer, och en AI-kunskapsassistent som bara svarar utifrån organisationens egna dokument</li>
+</ul>
+
+<h2>Arbetsplan (20 veckor)</h2>
+<table>
+  <tr><th>Vecka</th><th>Fas</th><th>Resultat</th></tr>
+  <tr><td>1–2</td><td>Förstudie och grund</td><td>Krav, arkitektur, lösningsskelett, Docker, CI</td></tr>
+  <tr><td>3–5</td><td>Identitet och multi-tenancy</td><td>Inloggning, organisationer, roller, dataisolering med tester</td></tr>
+  <tr><td>6–9</td><td>Kärnflöden</td><td>Arbetsytor, uppgifter, statusflöde, React-vyer, aktivitetshistorik</td></tr>
+  <tr><td>10–12</td><td>Dokument och integrationer</td><td>Säker filuppladdning, bakgrundsjobb, en extern integration</td></tr>
+  <tr><td>13–14</td><td>Prenumerationer</td><td>Planer och gränser, Stripe-betalning och webhooks</td></tr>
+  <tr><td>15–17</td><td>AI-assistent</td><td>Dokumentsökning med källhänvisningar, avgränsad per organisation</td></tr>
+  <tr><td>18–20</td><td>Härdning och presentation</td><td>Säkerhetstestrapport, övervakning, driftsättning i Azure, demo</td></tr>
+</table>
+
+<h2>Klart när</h2>
+<p>Alla 16 acceptanskriterier är bevisade med ett test eller ett demosteg. Det viktigaste är att organisation A aldrig kan se organisation B:s data, inte heller via AI-assistenten.</p>
+
+<h2>Leverans</h2>
+<p>Källkod på GitHub, arkitektur- och databasdiagram, API-dokumentation, en testrapport för dataisolering, en livedemo och en presentation.</p>
+
+<p class="note">Denna plan är inte slutgiltig. Verktyg, språk och annat kan ändras beroende på omständigheterna!</p>
+</body>
+</html>
