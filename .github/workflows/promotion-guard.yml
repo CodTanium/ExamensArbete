@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: ci/release }
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with: { dotnet-version: "10.0.x" }
       - name: Is this a legal promotion step?
         env:                       # branch names via env, never pasted into the script (injection)

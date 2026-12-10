@@ -54,7 +54,7 @@ jobs:
           [[ -f "$WEB/package.json" ]] && echo "web=true" >> "$GITHUB_OUTPUT" || echo "web=false" >> "$GITHUB_OUTPUT"
           [[ -d tests/e2e ]] && echo "e2e=true" >> "$GITHUB_OUTPUT" || echo "e2e=false" >> "$GITHUB_OUTPUT"
       - name: Release rules self-test (always)
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@v6
         with: { dotnet-version: "10.0.x" }
       - run: dotnet run ci/release/release.cs -- selftest
 
@@ -66,7 +66,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ env.REF }}" }
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         if: needs.detect.outputs.dotnet == 'true'
         with: { dotnet-version: "10.0.x" }
       - name: dotnet build + test (all tests except tenant isolation, which is stage 3)
@@ -115,7 +115,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ env.REF }}" }
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with: { dotnet-version: "10.0.x" }
       - name: Cross-tenant negative tests (A cannot read, change, delete, download or search B)
         run: |
@@ -132,7 +132,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ env.REF }}" }
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         if: needs.detect.outputs.dotnet == 'true'
         with: { dotnet-version: "10.0.x" }
       - name: NuGet known vulnerabilities
@@ -160,7 +160,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ env.REF }}", sparse-checkout: ci/release }
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with: { dotnet-version: "10.0.x" }
       - name: Staging health
         run: >
@@ -175,7 +175,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ env.REF }}", sparse-checkout: ci/release }
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with: { dotnet-version: "10.0.x" }
       - name: All required checks must pass
         env:
