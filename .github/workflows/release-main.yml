@@ -41,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with: { dotnet-version: "10.0.x" }
       - id: f
         env:
@@ -83,7 +83,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, ref: main }
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with: { dotnet-version: "10.0.x" }
       - name: 3 · Back up main to backup-incremental and verify the copy
         run: |
@@ -142,7 +142,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: ci/release }
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with: { dotnet-version: "10.0.x" }
       - id: h
         name: Production health
