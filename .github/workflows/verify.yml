@@ -74,7 +74,7 @@ jobs:
         run: |
           dotnet build "$SLN" -c Release
           dotnet test "$SLN" -c Release --no-build --filter "Category!=TenantIsolation"
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         if: needs.detect.outputs.web == 'true'
         with: { node-version: "24", cache: npm, cache-dependency-path: "${{ env.WEB }}/package-lock.json" }
       - name: Frontend build (npm ci = exact versions from the lock file)
@@ -140,7 +140,7 @@ jobs:
         run: |
           dotnet list "$SLN" package --vulnerable --include-transitive | tee nuget-vuln.txt
           if grep -qE "^\s+>\s" nuget-vuln.txt; then echo "::error::Vulnerable NuGet package found"; exit 1; fi
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         if: needs.detect.outputs.web == 'true'
         with: { node-version: "24" }
       - name: npm audit (production dependencies, high and critical)
